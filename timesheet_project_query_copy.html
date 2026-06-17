@@ -1,0 +1,1054 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Registro Mensual de Horas</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.11/index.global.min.css" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.11/index.global.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<style>
+  :root{
+    --soft-bg:#f6f8fb;
+    --card-border:#e5e7eb;
+    --accent:#0d6efd;
+    --muted:#64748b;
+  }
+  body{padding:20px;background:var(--soft-bg);color:#0f172a;}
+  .app-shell{max-width:1600px;margin:0 auto;}
+  .app-card{background:#fff;border:1px solid var(--card-border);border-radius:14px;box-shadow:0 4px 16px rgba(15,23,42,.06);}
+  .section-title{font-size:1rem;font-weight:700;margin-bottom:.75rem;}
+  .entry-card{border:1px solid var(--card-border);border-radius:12px;}
+  .entry-card .form-label,.compact-label{font-size:.78rem;color:var(--muted);margin-bottom:.25rem;}
+  input[readonly]{background:#f8f9fa;}
+  .comment-box{font-size:.86rem;color:#334155;}
+  #timesheetCalendar{background:#fff;padding:12px;border-radius:12px;border:1px solid var(--card-border);}
+  .badge-soft{background:#eef2ff;color:#3730a3;border:1px solid #c7d2fe;}
+  .small-help{font-size:.83rem;color:var(--muted);}
+  .side-nav{position:sticky;top:20px;}
+  .side-nav .nav-link{border-radius:12px;color:#334155;text-align:left;font-weight:600;margin-bottom:.35rem;}
+  .side-nav .nav-link.active{background:#0d6efd;color:#fff;}
+  .module-kicker{font-size:.8rem;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);font-weight:700;}
+  .toolbar-card{border:1px solid var(--card-border);background:#f8fafc;border-radius:12px;padding:12px;}
+  .table-sm td,.table-sm th{vertical-align:middle;}
+  .calendar-note{font-size:.82rem;color:var(--muted);}
+  .action-cell{white-space:nowrap;}
+  @media (max-width: 991px){.side-nav{position:static;}.side-nav .nav{flex-direction:row!important;gap:.5rem;}.side-nav .nav-link{margin-bottom:0;}}
+</style>
+</head>
+<body>
+<div class="container-fluid app-shell">
+  <div class="row g-3">
+    <aside class="col-lg-2">
+      <div class="app-card p-3 side-nav">
+        <div class="module-kicker mb-2">Menú</div>
+        <div class="nav flex-column nav-pills" id="mainNav" role="tablist">
+          <button class="nav-link active" type="button" data-section="sectionTimesheet">Registro de horas</button>
+          <button class="nav-link" type="button" data-section="sectionProjectQuery">Consulta por proyecto</button>
+        </div>
+      </div>
+    </aside>
+
+    <main class="col-lg-10">
+      <section id="sectionTimesheet" class="app-section">
+        <div class="app-card p-3 mb-3">
+          <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+            <div>
+              <div class="module-kicker">Registro de horas</div>
+              <h3 class="mb-1">Registro Mensual de Horas</h3>
+            </div>
+          </div>
+
+          <div class="row g-3 align-items-end">
+            <div class="col-md-2">
+              <label class="form-label">Mes</label>
+              <select id="month" class="form-select"></select>
+            </div>
+            <div class="col-md-2">
+              <label class="form-label">Año</label>
+              <input type="number" id="year" class="form-control">
+            </div>
+            <div class="col-md-3">
+              <label class="form-label">Fecha de registro</label>
+              <input type="date" id="date" class="form-control">
+            </div>
+            <div class="col-md-5">
+              <div id="dayInfo" class="fw-bold pt-2"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="app-card p-3 mb-3">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+            <div class="section-title mb-0">Registros del día</div>
+            <div class="d-flex flex-wrap gap-2">
+              <button class="btn btn-primary" onclick="addEntry()">Añadir registro</button>
+              <button class="btn btn-secondary" onclick="autoAssign()">Asignar horas</button>
+            </div>
+          </div>
+          <div id="entries"></div>
+        </div>
+
+        <div class="app-card p-3 mb-3">
+          <div class="row g-3 align-items-end">
+            <div class="col-md-3">
+              <label class="form-label">Exportar desde</label>
+              <input type="date" id="exportStart" class="form-control">
+            </div>
+            <div class="col-md-3">
+              <label class="form-label">Exportar hasta</label>
+              <input type="date" id="exportEnd" class="form-control">
+            </div>
+            <div class="col-md-3">
+              <button class="btn btn-success w-100" onclick="exportExcel()">Exportar Excel</button>
+            </div>
+            <div class="col-md-3 small-help">
+              El Excel se exporta con la estructura de la plantilla: fechas en la fila 3, auditorías por subconcepto, horas totales y comentarios.
+            </div>
+          </div>
+        </div>
+
+        <div class="app-card p-3 mb-3">
+          <div class="section-title">Vista previa del día</div>
+          <div id="saveStatus" class="text-muted mb-2"></div>
+          <div id="preview"></div>
+        </div>
+
+        <div class="app-card p-3">
+          <div class="section-title">Calendario mensual</div>
+          <div id="timesheetCalendar"></div>
+        </div>
+      </section>
+
+      <section id="sectionProjectQuery" class="app-section d-none">
+        <div class="app-card p-3 mb-3">
+          <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
+            <div>
+              <div class="module-kicker">Project Query</div>
+              <h3 class="mb-1">Consulta de horas por proyecto</h3>
+              <div class="small-help">Consulta el tiempo registrado para un mismo proyecto en un rango de fechas. Los datos se toman directamente del Registro de horas.</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="app-card p-3 mb-3">
+          <div class="section-title">Filtros de consulta</div>
+          <div class="toolbar-card mb-3">
+            <div class="row g-2 align-items-end">
+              <div class="col-md-4">
+                <label class="compact-label">Proyecto / subconcepto</label>
+                <select id="queryProject" class="form-select"></select>
+              </div>
+              <div class="col-md-2">
+                <label class="compact-label">Desde</label>
+                <input type="date" id="queryStart" class="form-control">
+              </div>
+              <div class="col-md-2">
+                <label class="compact-label">Hasta</label>
+                <input type="date" id="queryEnd" class="form-control">
+              </div>
+              <div class="col-md-2">
+                <label class="compact-label">Concepto</label>
+                <select id="queryConcept" class="form-select">
+                  <option value="">Todos</option>
+                </select>
+              </div>
+              <div class="col-md-2">
+                <button class="btn btn-outline-secondary w-100" onclick="clearProjectQueryFilters()">Limpiar</button>
+              </div>
+              <div class="col-md-12">
+                <label class="compact-label">Búsqueda adicional</label>
+                <input type="text" id="queryText" class="form-control" placeholder="Filtrar por comentario, descripción o función">
+              </div>
+            </div>
+          </div>
+          <div id="projectQuerySummary"></div>
+          <div id="projectQueryResult"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+
+
+<!-- Copy Entry Modal -->
+<div class="modal fade" id="copyEntryModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Copiar registro</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="copyEntryId">
+        <div class="mb-3">
+          <label class="form-label">Fecha destino</label>
+          <input type="date" id="copyEntryTargetDate" class="form-control">
+        </div>
+        <div id="copyEntryPreview" class="small-help"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+        <button type="button" class="btn btn-primary" onclick="saveCopiedEntry()">Copiar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const STORAGE_KEY = "timesheet_final_html";
+const AUDIT_PROJECTS_KEY = "timesheet_audit_projects";
+
+const CONCEPTOS = ["AUDITORÍAS","COLABORACIÓN","FORMACIÓN","OTRAS ACTIVIDADES","SEGUIMIENTO DE RECOMENDACIONES","VACACIONES","FESTIVOS"];
+const FUNCIONES = ["TI","FINANZAS","INVERSIÓN","ADMIN","RIESGO","CUMPLIMIENTO","SUSCRIPCIÓN","OTROS"];
+const PHASES = [
+  {value:"planificacion", label:"planificación", comment:"Planificación"},
+  {value:"trabajo de campo", label:"trabajo de campo", comment:"Trabajo de Campo"},
+  {value:"informe", label:"informe", comment:"Informe"}
+];
+const MONTHS = ["ENERO","FEBRERO","MARZO","ABRIL","MAYO","JUNIO","JULIO","AGOSTO","SEPTIEMBRE","OCTUBRE","NOVIEMBRE","DICIEMBRE"];
+const SHEET_MONTHS = ["JANUARY","FEBRUARY","MARCH","APRIL","MAY","JUNE","JULY","AUGUST","SEPTEMBER","OCTOBER","NOVEMBER","DECEMBER"];
+const DEFAULT_AUDIT_PROJECTS = [
+  "25RE-LE48 China-Solvency risk management audit",
+  "China-Technical Accounting",
+  "Aspectos Claves de Suscripción"
+];
+
+let entries = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+let auditProjects = JSON.parse(localStorage.getItem(AUDIT_PROJECTS_KEY) || JSON.stringify(DEFAULT_AUDIT_PROJECTS));
+let lastSaved = null;
+let calendar = null;
+let copyEntryModal = null;
+
+const month = document.getElementById("month");
+const year = document.getElementById("year");
+const date = document.getElementById("date");
+const exportStart = document.getElementById("exportStart");
+const exportEnd = document.getElementById("exportEnd");
+const entriesDiv = document.getElementById("entries");
+const dayInfo = document.getElementById("dayInfo");
+const preview = document.getElementById("preview");
+const saveStatus = document.getElementById("saveStatus");
+const calendarEl = document.getElementById("timesheetCalendar");
+
+const today = new Date();
+MONTHS.forEach((m,i)=>month.add(new Option(m,i)));
+month.value = today.getMonth();
+year.value = today.getFullYear();
+
+const params = new URLSearchParams(window.location.search);
+const urlDate = params.get("date");
+date.value = urlDate || toYMD(today);
+
+normaliseOldData();
+setDefaultExportRange();
+saveAuditProjects();
+setDefaultProjectQueryRange();
+save(false);
+
+month.onchange = () => { setDefaultExportRange(); rebuildCalendar(); };
+year.onchange = () => { setDefaultExportRange(); rebuildCalendar(); };
+date.onchange = () => {
+  updateURLDate(date.value);
+  render();
+  renderPreview();
+};
+exportStart.onchange = () => validateExportRange(false);
+exportEnd.onchange = () => validateExportRange(false);
+
+["queryProject","queryStart","queryEnd","queryConcept","queryText"].forEach(id => {
+  const el = document.getElementById(id);
+  if(el) el.addEventListener("input", renderProjectQuery);
+  if(el) el.addEventListener("change", renderProjectQuery);
+});
+
+document.querySelectorAll("#mainNav .nav-link").forEach(btn => {
+  btn.addEventListener("click", () => showSection(btn.dataset.section));
+});
+
+function newId(){
+  return (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : `id-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+}
+
+function parseISODate(v){
+  const [y,m,d] = v.split("-").map(Number);
+  return new Date(y, m-1, d);
+}
+
+function toYMD(d){
+  const y = d.getFullYear();
+  const m = String(d.getMonth()+1).padStart(2,"0");
+  const day = String(d.getDate()).padStart(2,"0");
+  return `${y}-${m}-${day}`;
+}
+
+function daysInMonth(y,m){
+  return new Date(Number(y), Number(m)+1, 0).getDate();
+}
+
+function setDefaultExportRange(){
+  const y = Number(year.value);
+  const m = Number(month.value);
+  exportStart.value = toYMD(new Date(y,m,1));
+  exportEnd.value = toYMD(new Date(y,m,daysInMonth(y,m)));
+}
+
+function validateExportRange(showAlert){
+  if(!exportStart.value || !exportEnd.value) return false;
+  if(parseISODate(exportStart.value) > parseISODate(exportEnd.value)){
+    if(showAlert) alert("La fecha inicial no puede ser posterior a la fecha final.");
+    return false;
+  }
+  return true;
+}
+
+function dateRange(start,end){
+  const out = [];
+  const cur = parseISODate(start);
+  const last = parseISODate(end);
+  while(cur <= last){
+    out.push(new Date(cur.getFullYear(), cur.getMonth(), cur.getDate()));
+    cur.setDate(cur.getDate()+1);
+  }
+  return out;
+}
+
+function escapeHtml(v){
+  return String(v ?? "").replace(/[&<>'"]/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;","'":"&#39;",'"':"&quot;"}[ch]));
+}
+
+function updateURLDate(d){
+  const url = new URL(window.location.href);
+  url.searchParams.set("date", d);
+  window.history.replaceState(null, "", url.toString());
+}
+
+function showSection(sectionId){
+  document.querySelectorAll(".app-section").forEach(sec => sec.classList.add("d-none"));
+  document.getElementById(sectionId).classList.remove("d-none");
+  document.querySelectorAll("#mainNav .nav-link").forEach(btn => btn.classList.toggle("active", btn.dataset.section === sectionId));
+  setTimeout(() => {
+    if(sectionId === "sectionTimesheet") rebuildCalendar();
+    if(sectionId === "sectionProjectQuery") {
+      populateProjectQueryOptions();
+      renderProjectQuery();
+    }
+  }, 20);
+}
+
+function saveAuditProjects(){
+  auditProjects = auditProjects.map(x => String(x || "").trim()).filter(Boolean);
+  auditProjects = [...new Set(auditProjects)];
+  localStorage.setItem(AUDIT_PROJECTS_KEY, JSON.stringify(auditProjects));
+}
+
+function normaliseOldData(){
+  entries.forEach(e => {
+    if(!e.id) e.id = newId();
+    if(e.concepto === "AUDITORIAS") e.concepto = "AUDITORÍAS";
+    if(e.concepto === "OTRAS") e.concepto = "OTRAS ACTIVIDADES";
+    if(!e.fase && e.descripcion) e.fase = e.descripcion;
+    if(e.concepto === "AUDITORÍAS"){
+      if(!e.fase) e.fase = "trabajo de campo";
+      if(e.subconcepto && !auditProjects.includes(e.subconcepto)) auditProjects.push(e.subconcepto);
+    }
+    e.comentario = generarComentario(e);
+  });
+}
+
+function save(withRender=true){
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
+  lastSaved = new Date();
+  if(withRender){
+    renderPreview();
+    rebuildCalendar();
+    populateProjectQueryOptions();
+    renderProjectQuery();
+  }
+}
+
+function expectedHours(d){
+  const w = d.getDay();
+  if(w===0 || w===6) return null;
+  if(w===5) return 7;
+  return 8;
+}
+
+function phaseComment(value){
+  const found = PHASES.find(x => x.value === value);
+  return found ? found.comment : "";
+}
+
+function generarComentario(e){
+  if(e.concepto === "AUDITORÍAS"){
+    const audit = e.subconcepto || "Auditoría";
+    const phase = phaseComment(e.fase);
+    return phase ? `${audit}: ${phase}` : audit;
+  }
+  if(e.concepto === "COLABORACIÓN"){
+    const funcion = e.funcion || "";
+    const detalle = e.subconcepto || "";
+    return detalle ? `Colaboración: ${funcion}${funcion ? " - " : ""}${detalle}` : `Colaboración: ${funcion}`;
+  }
+  if(e.concepto === "FORMACIÓN") return e.subconcepto ? `Formación: ${e.subconcepto}` : "Formación";
+  if(e.concepto === "OTRAS ACTIVIDADES") return e.subconcepto ? `Otras Actividades: ${e.subconcepto}` : "Otras Actividades";
+  if(e.concepto === "SEGUIMIENTO DE RECOMENDACIONES") return e.subconcepto ? `Seguimiento de Recomendaciones: ${e.subconcepto}` : "Seguimiento de Recomendaciones";
+  return e.subconcepto ? `${e.concepto}: ${e.subconcepto}` : e.concepto;
+}
+
+function addAuditProject(existingEntry=null){
+  const name = prompt("Nombre de la auditoría / proyecto:");
+  if(!name || !name.trim()) return;
+  const clean = name.trim();
+  if(!auditProjects.includes(clean)){
+    auditProjects.push(clean);
+    saveAuditProjects();
+  }
+  if(existingEntry){
+    existingEntry.subconcepto = clean;
+    existingEntry.comentario = generarComentario(existingEntry);
+    save();
+    render();
+  }
+}
+
+function conceptOptions(selected){
+  return `<option></option>${CONCEPTOS.map(c => `<option value="${escapeHtml(c)}" ${c===selected?"selected":""}>${escapeHtml(c)}</option>`).join("")}`;
+}
+
+function functionOptions(selected){
+  return `<option></option>${FUNCIONES.map(f => `<option value="${escapeHtml(f)}" ${f===selected?"selected":""}>${escapeHtml(f)}</option>`).join("")}`;
+}
+
+function auditOptions(selected){
+  return `<option></option>${auditProjects.map(a => `<option value="${escapeHtml(a)}" ${a===selected?"selected":""}>${escapeHtml(a)}</option>`).join("")}`;
+}
+
+function phaseOptions(selected){
+  return `<option></option>${PHASES.map(p => `<option value="${escapeHtml(p.value)}" ${p.value===selected?"selected":""}>${escapeHtml(p.label)}</option>`).join("")}`;
+}
+
+function render(){
+  entriesDiv.innerHTML = "";
+  if(!date.value) return;
+
+  const d = parseISODate(date.value);
+  const exp = expectedHours(d);
+  const dayEntries = entries.filter(e => e.fecha === date.value);
+  const total = dayEntries.reduce((s,e)=>s+Number(e.horas||0),0);
+  dayInfo.textContent = exp === null ? `Fin de semana – horas registradas: ${total || 0}` : `Horas esperadas: ${exp} · Registradas: ${total || 0}`;
+
+  if(!dayEntries.length){
+    entriesDiv.innerHTML = `<div class="text-muted py-2">Todavía no hay registros para esta fecha.</div>`;
+    return;
+  }
+
+  dayEntries.forEach(e => {
+    const detailHtml = detailFieldsHtml(e);
+    const card = document.createElement("div");
+    card.className = "entry-card bg-white p-3 mb-2";
+    card.innerHTML = `
+      <div class="row g-2 align-items-end">
+        <div class="col-lg-2 col-md-4">
+          <label class="form-label">Concepto</label>
+          <select class="form-select concepto">${conceptOptions(e.concepto)}</select>
+        </div>
+        ${detailHtml}
+        <div class="col-lg-1 col-md-2">
+          <label class="form-label">Horas</label>
+          <input type="number" step="0.25" min="0" class="form-control horas" value="${escapeHtml(e.horas || "")}">
+        </div>
+        <div class="col-lg-3 col-md-6">
+          <label class="form-label">Comentario generado</label>
+          <input class="form-control comment-box" readonly value="${escapeHtml(e.comentario || "")}">
+        </div>
+        <div class="col-lg-1 col-md-2 text-end">
+          <div class="btn-group btn-group-sm" role="group" aria-label="Acciones">
+            <button class="btn btn-outline-secondary copiar" title="Copiar a otra fecha">⧉</button>
+            <button class="btn btn-outline-danger eliminar" title="Eliminar">🗑</button>
+          </div>
+        </div>
+      </div>`;
+
+    card.querySelector(".concepto").onchange = ev => {
+      e.concepto = ev.target.value;
+      if(e.concepto !== "COLABORACIÓN") e.funcion = "";
+      if(e.concepto === "AUDITORÍAS" && !e.fase) e.fase = "trabajo de campo";
+      e.comentario = generarComentario(e);
+      save();
+      render();
+    };
+
+    const auditSel = card.querySelector(".audit-subconcepto");
+    if(auditSel) auditSel.onchange = ev => {
+      e.subconcepto = ev.target.value;
+      e.comentario = generarComentario(e);
+      save();
+    };
+
+    const newAuditBtn = card.querySelector(".new-audit");
+    if(newAuditBtn) newAuditBtn.onclick = () => addAuditProject(e);
+
+    const phaseSel = card.querySelector(".fase");
+    if(phaseSel) phaseSel.onchange = ev => {
+      e.fase = ev.target.value;
+      e.comentario = generarComentario(e);
+      save();
+      render();
+    };
+
+    const funcionSel = card.querySelector(".funcion");
+    if(funcionSel) funcionSel.onchange = ev => {
+      e.funcion = ev.target.value;
+      e.comentario = generarComentario(e);
+      save();
+      render();
+    };
+
+    const subconceptoInput = card.querySelector(".subconcepto");
+    if(subconceptoInput) subconceptoInput.oninput = ev => {
+      e.subconcepto = ev.target.value;
+      e.comentario = generarComentario(e);
+      save();
+    };
+
+    card.querySelector(".horas").oninput = ev => {
+      e.horas = ev.target.value;
+      save();
+    };
+
+    card.querySelector(".copiar").onclick = () => openCopyEntryModal(e.id);
+
+    card.querySelector(".eliminar").onclick = () => {
+      if(confirm("¿Eliminar este registro?")){
+        entries = entries.filter(x => x.id !== e.id);
+        save();
+        render();
+      }
+    };
+
+    entriesDiv.appendChild(card);
+  });
+}
+
+function detailFieldsHtml(e){
+  if(e.concepto === "AUDITORÍAS"){
+    return `
+      <div class="col-lg-3 col-md-5">
+        <label class="form-label">Auditoría / Subconcepto</label>
+        <div class="input-group">
+          <select class="form-select audit-subconcepto">${auditOptions(e.subconcepto)}</select>
+          <button class="btn btn-outline-secondary new-audit" type="button">+</button>
+        </div>
+      </div>
+      <div class="col-lg-2 col-md-3">
+        <label class="form-label">Descripción</label>
+        <select class="form-select fase">${phaseOptions(e.fase)}</select>
+      </div>`;
+  }
+  if(e.concepto === "COLABORACIÓN"){
+    return `
+      <div class="col-lg-2 col-md-4">
+        <label class="form-label">Función</label>
+        <select class="form-select funcion">${functionOptions(e.funcion)}</select>
+      </div>
+      <div class="col-lg-3 col-md-5">
+        <label class="form-label">Detalle</label>
+        <input class="form-control subconcepto" value="${escapeHtml(e.subconcepto || "")}">
+      </div>`;
+  }
+  return `
+    <div class="col-lg-5 col-md-7">
+      <label class="form-label">Detalle</label>
+      <input class="form-control subconcepto" value="${escapeHtml(e.subconcepto || "")}">
+    </div>`;
+}
+
+function addEntry(){
+  if(!date.value){
+    alert("Selecciona una fecha primero.");
+    return;
+  }
+  const e = {
+    id:newId(),
+    fecha:date.value,
+    concepto:"",
+    funcion:"",
+    subconcepto:"",
+    fase:"trabajo de campo",
+    horas:"",
+    comentario:""
+  };
+  entries.push(e);
+  save();
+  render();
+}
+
+function isValidISODate(v){
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(v || "")) return false;
+  const d = parseISODate(v);
+  return d instanceof Date && !Number.isNaN(d.getTime()) && toYMD(d) === v;
+}
+
+function copyEntryModalInstance(){
+  if(!copyEntryModal) copyEntryModal = new bootstrap.Modal(document.getElementById("copyEntryModal"));
+  return copyEntryModal;
+}
+
+function openCopyEntryModal(id){
+  const source = entries.find(x => x.id === id);
+  if(!source) return;
+  document.getElementById("copyEntryId").value = id;
+  document.getElementById("copyEntryTargetDate").value = source.fecha || date.value || toYMD(today);
+  document.getElementById("copyEntryPreview").innerHTML = `
+    <div><strong>Concepto:</strong> ${escapeHtml(source.concepto || "")}</div>
+    <div><strong>Proyecto / detalle:</strong> ${escapeHtml(projectLabel(source))}</div>
+    <div><strong>Horas:</strong> ${escapeHtml(source.horas || "")}</div>`;
+  copyEntryModalInstance().show();
+}
+
+function saveCopiedEntry(){
+  const id = document.getElementById("copyEntryId").value;
+  const source = entries.find(x => x.id === id);
+  const target = document.getElementById("copyEntryTargetDate").value;
+  if(!source) return;
+  if(!isValidISODate(target)){
+    alert("Selecciona una fecha destino válida.");
+    return;
+  }
+  const copied = {
+    ...source,
+    id:newId(),
+    fecha:target,
+    comentario:generarComentario(source)
+  };
+  entries.push(copied);
+  save();
+  copyEntryModalInstance().hide();
+  if(target === date.value || confirm("Registro copiado. ¿Ir a la fecha destino?")){
+    date.value = target;
+    updateURLDate(target);
+    render();
+    renderPreview();
+  }else{
+    render();
+  }
+}
+
+function autoAssign(){
+  if(!date.value){
+    alert("Selecciona una fecha primero.");
+    return;
+  }
+  const d = parseISODate(date.value);
+  const exp = expectedHours(d);
+  if(exp === null){
+    alert("Fin de semana: no se asignan horas automáticamente.");
+    return;
+  }
+  const day = entries.filter(e => e.fecha === date.value);
+  if(!day.length){
+    alert("No hay registros para asignar horas.");
+    return;
+  }
+  const per = exp / day.length;
+  day.forEach(e => e.horas = Number.isInteger(per) ? String(per) : per.toFixed(2));
+  save();
+  render();
+}
+
+function renderPreview(){
+  preview.innerHTML = "";
+  saveStatus.textContent = lastSaved ? `💾 Guardado: ${lastSaved.toLocaleTimeString()}` : "";
+  if(!date.value) return;
+  const day = entries.filter(e => e.fecha === date.value);
+  if(!day.length) return;
+
+  let total = 0;
+  let html = `
+    <div class="table-responsive">
+    <table class="table table-bordered table-sm align-middle">
+      <thead class="table-light">
+        <tr><th>Concepto</th><th>Detalle</th><th>Descripción / Función</th><th class="text-end">Horas</th><th>Comentario</th></tr>
+      </thead><tbody>`;
+  day.forEach(e => {
+    const h = Number(e.horas || 0);
+    total += h;
+    const detail = e.concepto === "COLABORACIÓN" ? e.subconcepto : e.subconcepto;
+    const desc = e.concepto === "AUDITORÍAS" ? phaseComment(e.fase) : (e.concepto === "COLABORACIÓN" ? e.funcion : "");
+    html += `
+      <tr>
+        <td>${escapeHtml(e.concepto)}</td>
+        <td>${escapeHtml(detail)}</td>
+        <td>${escapeHtml(desc)}</td>
+        <td class="text-end">${h || ""}</td>
+        <td>${escapeHtml(e.comentario)}</td>
+      </tr>`;
+  });
+  html += `
+      <tr class="table-secondary fw-bold"><td>TOTAL</td><td></td><td></td><td class="text-end">${total}</td><td></td></tr>
+      </tbody></table></div>`;
+  preview.innerHTML = html;
+}
+
+function rebuildCalendar(){
+  if(!calendarEl) return;
+  if(calendar) calendar.destroy();
+
+  const map = {};
+  entries.forEach(e => {
+    map[e.fecha] = (map[e.fecha] || 0) + Number(e.horas || 0);
+  });
+
+  const events = Object.keys(map).map(d => ({title:`${map[d]} h`, start:d, allDay:true}));
+
+  calendar = new FullCalendar.Calendar(calendarEl,{
+    initialView:"dayGridMonth",
+    initialDate:new Date(Number(year.value), Number(month.value), 1),
+    height:"auto",
+    dateClick: info => {
+      const url = new URL(window.location.href);
+      url.searchParams.set("date", info.dateStr);
+      window.location.href = url.toString();
+    },
+    events
+  });
+
+  calendar.render();
+}
+
+function sumForDate(ymd, concept, predicate=null){
+  return entries
+    .filter(e => e.fecha === ymd && e.concepto === concept && (!predicate || predicate(e)))
+    .reduce((s,e) => s + Number(e.horas || 0), 0);
+}
+
+function commentsForDate(ymd){
+  return entries
+    .filter(e => e.fecha === ymd && Number(e.horas || 0) > 0)
+    .map(e => e.comentario || generarComentario(e))
+    .filter(Boolean)
+    .join("\n");
+}
+
+function blankZero(n){
+  return n ? Number(n.toFixed(2)) : null;
+}
+
+function getAuditItemsForExport(start,end){
+  const items = [...auditProjects];
+  entries.forEach(e => {
+    if(e.concepto === "AUDITORÍAS" && e.subconcepto && e.fecha >= start && e.fecha <= end && !items.includes(e.subconcepto)) items.push(e.subconcepto);
+  });
+  return items.filter(Boolean);
+}
+
+function exportExcel(){
+  if(!validateExportRange(true)) return;
+  const dates = dateRange(exportStart.value, exportEnd.value);
+  if(!dates.length){
+    alert("No hay fechas para exportar.");
+    return;
+  }
+  if(dates.length > 366 && !confirm("El periodo supera 366 días. ¿Continuar?")) return;
+
+  const auditItems = getAuditItemsForExport(exportStart.value, exportEnd.value);
+  const auditRows = Math.max(5, auditItems.length || 1);
+  const categoryRows = [
+    "COLABORACIÓN",
+    "OTRAS ACTIVIDADES",
+    "FORMACIÓN",
+    "SEGUIMIENTO DE RECOMENDACIONES",
+    "VACACIONES ",
+    "FESTIVOS",
+    "HORAS TOTALES",
+    "COMENTARIOS"
+  ];
+
+  const data = [];
+  data.push([]);
+  data.push([]);
+  data.push(["CONCEPTO","SUBCONCEPTO",...dates.map(d => new Date(d.getFullYear(), d.getMonth(), d.getDate()))]);
+
+  for(let i=0;i<auditRows;i++){
+    data.push([i===0 ? "AUDITORÍAS" : "", auditItems[i] || "", ...dates.map(d => {
+      const ymd = toYMD(d);
+      return blankZero(sumForDate(ymd, "AUDITORÍAS", e => e.subconcepto === auditItems[i]));
+    })]);
+  }
+
+  categoryRows.forEach(label => {
+    const concept = label.trim();
+    if(concept === "HORAS TOTALES"){
+      data.push([label, "", ...dates.map(d => {
+        const ymd = toYMD(d);
+        return blankZero(entries.filter(e => e.fecha === ymd).reduce((s,e) => s + Number(e.horas || 0), 0));
+      })]);
+    }else if(concept === "COMENTARIOS"){
+      data.push([label, "", ...dates.map(d => commentsForDate(toYMD(d)) || null)]);
+    }else{
+      data.push([label, "", ...dates.map(d => blankZero(sumForDate(toYMD(d), concept)))]);
+    }
+  });
+
+  const ws = XLSX.utils.aoa_to_sheet(data, {cellDates:true});
+  const lastRow = data.length;
+  const lastCol = dates.length + 2;
+  const startMonth = dates[0].getMonth();
+  const startYear = dates[0].getFullYear();
+  const endDate = dates[dates.length-1];
+  const sheetName = (dates[0].getMonth() === endDate.getMonth() && dates[0].getFullYear() === endDate.getFullYear())
+    ? `${SHEET_MONTHS[startMonth]}${startYear}`
+    : `${toYMD(dates[0]).replaceAll("-","")}-${toYMD(endDate).replaceAll("-","")}`;
+
+  ws["!cols"] = [{wch:28},{wch:42},...dates.map(()=>({wch:14}))];
+  ws["!rows"] = data.map((_,idx) => ({hpt: idx === lastRow-1 ? 150 : 16}));
+  ws["!merges"] = [{s:{r:3,c:0}, e:{r:3+auditRows-1,c:0}}];
+  ws["!freeze"] = {xSplit:2, ySplit:3};
+
+  applyWorkbookStyle(ws, lastRow, lastCol, auditRows, categoryRows.length);
+
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, sheetName.substring(0,31));
+  const filename = `Registro_Horas_${sheetName}.xlsx`;
+  XLSX.writeFile(wb, filename, {bookType:"xlsx", cellDates:true});
+}
+
+function applyWorkbookStyle(ws, lastRow, lastCol, auditRows){
+  const border = {
+    top:{style:"thin", color:{rgb:"000000"}},
+    bottom:{style:"thin", color:{rgb:"000000"}},
+    left:{style:"thin", color:{rgb:"000000"}},
+    right:{style:"thin", color:{rgb:"000000"}}
+  };
+  const base = {font:{name:"Arial", sz:8, color:{rgb:"000000"}}, alignment:{vertical:"center", wrapText:false}, border};
+  const headerRed = {font:{name:"Arial", sz:8, bold:true, color:{rgb:"FFFFFF"}}, fill:{fgColor:{rgb:"FF0000"}}, alignment:{vertical:"center", horizontal:"left"}, border};
+  const dateHeader = {font:{name:"Arial", sz:8, color:{rgb:"000000"}}, alignment:{vertical:"center", horizontal:"right"}, border, numFmt:"m/d/yy"};
+  const auditLabel = {font:{name:"Arial", sz:8, color:{rgb:"000000"}}, alignment:{vertical:"center", horizontal:"left"}, border};
+  const greyFill = {fgColor:{rgb:"D9D9D9"}};
+  const blueFill = {fgColor:{rgb:"D9EAF7"}};
+  const paleYellow = {fgColor:{rgb:"FFF2CC"}};
+  const orange = {fgColor:{rgb:"FFC000"}};
+  const green = {fgColor:{rgb:"92D050"}};
+  const commentsStyle = {font:{name:"Arial", sz:8, color:{rgb:"000000"}}, alignment:{vertical:"top", horizontal:"left", wrapText:true}, border};
+
+  for(let r=0;r<lastRow;r++){
+    for(let c=0;c<lastCol;c++) ensureCell(ws, r, c);
+  }
+
+  for(let r=2;r<lastRow;r++){
+    for(let c=0;c<lastCol;c++) setStyle(ws, r, c, base);
+  }
+
+  setStyle(ws, 2, 0, headerRed);
+  setStyle(ws, 2, 1, headerRed);
+  for(let c=2;c<lastCol;c++){
+    setStyle(ws, 2, c, dateHeader);
+    const cell = ws[XLSX.utils.encode_cell({r:2,c})];
+    if(cell) cell.z = "m/d/yy";
+  }
+
+  for(let r=3;r<3+auditRows;r++){
+    setStyle(ws, r, 0, auditLabel);
+    setStyle(ws, r, 1, base);
+    if(r === 4) ws[XLSX.utils.encode_cell({r,c:1})].s.fill = greyFill;
+    if(r === 5) ws[XLSX.utils.encode_cell({r,c:1})].s.fill = blueFill;
+  }
+
+  const catStart = 3 + auditRows;
+  const rowCollab = catStart;
+  const rowOtras = catStart + 1;
+  const rowFormacion = catStart + 2;
+  const rowSeguimiento = catStart + 3;
+  const rowVacaciones = catStart + 4;
+  const rowFestivos = catStart + 5;
+  const rowTotal = catStart + 6;
+  const rowComentarios = catStart + 7;
+
+  fillRow(ws, rowCollab, lastCol, paleYellow, true);
+  fillCell(ws, rowFormacion, 0, orange); fillCell(ws, rowFormacion, 1, orange);
+  fillCell(ws, rowVacaciones, 0, green); fillCell(ws, rowVacaciones, 1, green);
+  fillCell(ws, rowFestivos, 0, green); fillCell(ws, rowFestivos, 1, green);
+
+  [rowCollab,rowOtras,rowFormacion,rowSeguimiento,rowVacaciones,rowFestivos,rowTotal].forEach(r => {
+    setStyle(ws, r, 0, {...base, font:{name:"Arial", sz:8, color:{rgb:"000000"}}});
+  });
+
+  for(let c=2;c<lastCol;c++){
+    const formCell = ws[XLSX.utils.encode_cell({r:rowFormacion,c})];
+    if(formCell && formCell.v != null && formCell.v !== "") fillCell(ws, rowFormacion, c, orange);
+    const vacCell = ws[XLSX.utils.encode_cell({r:rowVacaciones,c})];
+    if(vacCell && vacCell.v != null && vacCell.v !== "") fillCell(ws, rowVacaciones, c, green);
+    const festCell = ws[XLSX.utils.encode_cell({r:rowFestivos,c})];
+    if(festCell && festCell.v != null && festCell.v !== "") fillCell(ws, rowFestivos, c, green);
+  }
+
+  for(let c=0;c<lastCol;c++) setStyle(ws, rowComentarios, c, commentsStyle);
+}
+
+function ensureCell(ws,r,c){
+  const addr = XLSX.utils.encode_cell({r,c});
+  if(!ws[addr]) ws[addr] = {t:"s", v:""};
+}
+
+function setStyle(ws,r,c,style){
+  ensureCell(ws,r,c);
+  ws[XLSX.utils.encode_cell({r,c})].s = JSON.parse(JSON.stringify(style));
+}
+
+function fillCell(ws,r,c,fill){
+  ensureCell(ws,r,c);
+  const cell = ws[XLSX.utils.encode_cell({r,c})];
+  cell.s = cell.s || {};
+  cell.s.fill = fill;
+}
+
+function fillRow(ws,r,lastCol,fill,includeData){
+  const end = includeData ? lastCol : 2;
+  for(let c=0;c<end;c++) fillCell(ws,r,c,fill);
+}
+
+/* ================= PROJECT QUERY ================= */
+function setDefaultProjectQueryRange(){
+  const qs = document.getElementById("queryStart");
+  const qe = document.getElementById("queryEnd");
+  if(qs && !qs.value) qs.value = exportStart.value || toYMD(new Date(Number(year.value), Number(month.value), 1));
+  if(qe && !qe.value) qe.value = exportEnd.value || toYMD(new Date(Number(year.value), Number(month.value), daysInMonth(year.value, month.value)));
+  const conceptSel = document.getElementById("queryConcept");
+  if(conceptSel && conceptSel.options.length <= 1){
+    CONCEPTOS.forEach(c => conceptSel.add(new Option(c, c)));
+  }
+}
+
+function projectLabel(e){
+  if(e.concepto === "AUDITORÍAS") return e.subconcepto || "Auditoría sin subconcepto";
+  if(e.concepto === "COLABORACIÓN") return e.subconcepto || e.funcion || "Colaboración sin detalle";
+  return e.subconcepto || e.concepto || "Sin proyecto";
+}
+
+function projectDescription(e){
+  if(e.concepto === "AUDITORÍAS") return phaseComment(e.fase);
+  if(e.concepto === "COLABORACIÓN") return e.funcion || "";
+  return "";
+}
+
+function getProjectQueryOptions(){
+  const set = new Set();
+  auditProjects.forEach(p => { if(p) set.add(p); });
+  entries.forEach(e => {
+    const label = projectLabel(e);
+    if(label) set.add(label);
+  });
+  return [...set].sort((a,b) => a.localeCompare(b, "es"));
+}
+
+function populateProjectQueryOptions(){
+  const sel = document.getElementById("queryProject");
+  if(!sel) return;
+  const current = sel.value;
+  const options = getProjectQueryOptions();
+  sel.innerHTML = `<option value="">Todos los proyectos</option>` + options.map(x => `<option value="${escapeHtml(x)}">${escapeHtml(x)}</option>`).join("");
+  if(options.includes(current)) sel.value = current;
+}
+
+function projectQueryFilteredEntries(){
+  const project = document.getElementById("queryProject")?.value || "";
+  const from = document.getElementById("queryStart")?.value || "";
+  const to = document.getElementById("queryEnd")?.value || "";
+  const concept = document.getElementById("queryConcept")?.value || "";
+  const q = (document.getElementById("queryText")?.value || "").toLowerCase().trim();
+  return entries
+    .filter(e => !from || e.fecha >= from)
+    .filter(e => !to || e.fecha <= to)
+    .filter(e => !concept || e.concepto === concept)
+    .filter(e => !project || projectLabel(e) === project)
+    .filter(e => !q || [e.concepto, projectLabel(e), projectDescription(e), e.funcion, e.subconcepto, e.comentario].join(" ").toLowerCase().includes(q))
+    .sort((a,b) => `${a.fecha} ${projectLabel(a)}`.localeCompare(`${b.fecha} ${projectLabel(b)}`));
+}
+
+function renderProjectQuery(){
+  const summaryEl = document.getElementById("projectQuerySummary");
+  const resultEl = document.getElementById("projectQueryResult");
+  if(!summaryEl || !resultEl) return;
+  setDefaultProjectQueryRange();
+  const data = projectQueryFilteredEntries();
+  const totalHours = data.reduce((s,e) => s + Number(e.horas || 0), 0);
+  const dayMap = {};
+  const projectMap = {};
+  data.forEach(e => {
+    const h = Number(e.horas || 0);
+    dayMap[e.fecha] = (dayMap[e.fecha] || 0) + h;
+    const p = projectLabel(e);
+    projectMap[p] = (projectMap[p] || 0) + h;
+  });
+  const projectCount = Object.keys(projectMap).length;
+  const dayCount = Object.keys(dayMap).length;
+  summaryEl.innerHTML = `
+    <div class="row g-2 mb-3">
+      <div class="col-md-4"><div class="toolbar-card"><div class="small-help">Horas totales</div><div class="fs-4 fw-bold">${Number(totalHours.toFixed(2))}</div></div></div>
+      <div class="col-md-4"><div class="toolbar-card"><div class="small-help">Días con registros</div><div class="fs-4 fw-bold">${dayCount}</div></div></div>
+      <div class="col-md-4"><div class="toolbar-card"><div class="small-help">Proyectos incluidos</div><div class="fs-4 fw-bold">${projectCount}</div></div></div>
+    </div>`;
+
+  if(!data.length){
+    resultEl.innerHTML = `<div class="text-muted py-2">No hay registros para los filtros actuales.</div>`;
+    return;
+  }
+
+  const dayRows = Object.keys(dayMap).sort().map(d => `<tr><td>${escapeHtml(d)}</td><td class="text-end fw-bold">${Number(dayMap[d].toFixed(2))}</td></tr>`).join("");
+  const detailRows = data.map(e => `<tr>
+      <td>${escapeHtml(e.fecha)}</td>
+      <td>${escapeHtml(projectLabel(e))}</td>
+      <td>${escapeHtml(e.concepto || "")}</td>
+      <td>${escapeHtml(projectDescription(e))}</td>
+      <td class="text-end">${Number(Number(e.horas || 0).toFixed(2)) || ""}</td>
+      <td>${escapeHtml(e.comentario || generarComentario(e))}</td>
+    </tr>`).join("");
+
+  resultEl.innerHTML = `
+    <div class="row g-3">
+      <div class="col-lg-4">
+        <div class="section-title">Resumen por día</div>
+        <div class="table-responsive">
+          <table class="table table-sm table-bordered align-middle mb-0">
+            <thead class="table-light"><tr><th>Fecha</th><th class="text-end">Horas</th></tr></thead>
+            <tbody>${dayRows}</tbody>
+          </table>
+        </div>
+      </div>
+      <div class="col-lg-8">
+        <div class="section-title">Detalle de registros</div>
+        <div class="table-responsive">
+          <table class="table table-sm table-bordered align-middle mb-0">
+            <thead class="table-light"><tr><th>Fecha</th><th>Proyecto</th><th>Concepto</th><th>Descripción / Función</th><th class="text-end">Horas</th><th>Comentario</th></tr></thead>
+            <tbody>${detailRows}</tbody>
+          </table>
+        </div>
+      </div>
+    </div>`;
+}
+
+function clearProjectQueryFilters(){
+  const qp = document.getElementById("queryProject");
+  const qc = document.getElementById("queryConcept");
+  const qt = document.getElementById("queryText");
+  if(qp) qp.value = "";
+  if(qc) qc.value = "";
+  if(qt) qt.value = "";
+  const qs = document.getElementById("queryStart");
+  const qe = document.getElementById("queryEnd");
+  if(qs) qs.value = exportStart.value || "";
+  if(qe) qe.value = exportEnd.value || "";
+  renderProjectQuery();
+}
+
+render();
+renderPreview();
+populateProjectQueryOptions();
+renderProjectQuery();
+rebuildCalendar();
+</script>
+</body>
+</html>
